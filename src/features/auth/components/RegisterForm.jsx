@@ -40,7 +40,7 @@ export const RegisterForm = ({ onSwitch, darkMode }) => {
         setIsSubmitting(true);
         
         try {
-            // 1. Preparar credenciales para Auth Service
+            // 1. Preparar datos completos (credenciales + KYC) para Auth Service
             const formData = new FormData();
             formData.append("name", data.name);
             formData.append("surname", data.surname);
@@ -48,55 +48,30 @@ export const RegisterForm = ({ onSwitch, darkMode }) => {
             formData.append("email", data.email);
             formData.append("password", data.password);
             formData.append("phone", data.phone);
+            
+            // Adjuntar datos KYC para que el Auth Service los sincronice internamente
+            formData.append("dpi", data.dpi);
+            formData.append("nit", data.nit);
+            formData.append("dateOfBirth", data.dateOfBirth);
+            formData.append("gender", data.gender);
+            formData.append("nationality", data.nationality || "Guatemalteca");
+            formData.append("street", data.address.street);
+            formData.append("zone", data.address.zone);
+            formData.append("municipality", data.address.municipality);
+            formData.append("department", data.address.department);
+            formData.append("occupation", data.occupation);
+            formData.append("monthlyIncome", data.monthlyIncome);
+            formData.append("incomeSource", data.incomeSource);
 
-            // 2. Registrar en Auth Service (PostgreSQL)
+            // 2. Registrar en Auth Service (PostgreSQL y Sincronización a MongoDB)
             const registerRes = await registerUser(formData);
             if (!registerRes.success) {
                 setIsSubmitting(false);
                 return;
             }
 
-            // 3. Auto-Login para obtener el token
-            const loginRes = await loginUser({ 
-                emailOrUsername: data.email, 
-                password: data.password 
-            });
-            if (!loginRes.success) {
-                setIsSubmitting(false);
-                toast.error("Registro exitoso, pero falló el auto-login.");
-                onSwitch(); // Volver al login
-                return;
-            }
-
-            // 4. Preparar datos KYC para el Backend del Usuario (MongoDB)
-            const kycData = {
-                name: data.name,
-                lastName: data.surname,
-                dpi: data.dpi,
-                nit: data.nit,
-                dateOfBirth: data.dateOfBirth,
-                gender: data.gender,
-                phone: data.phone,
-                address: {
-                    street: data.address.street,
-                    zone: parseInt(data.address.zone),
-                    municipality: data.address.municipality,
-                    department: data.address.department
-                },
-                occupation: data.occupation,
-                monthlyIncome: parseFloat(data.monthlyIncome),
-                incomeSource: data.incomeSource
-            };
-
-            // 5. Guardar perfil KYC completo
-            const kycRes = await saveKycProfile(kycData);
-            if (kycRes.success) {
-                toast.success("¡Cuenta creada y expediente KYC completado exitosamente!");
-                // No necesitamos onSwitch porque el store ya actualizó isAuthenticated = true
-            } else {
-                setIsSubmitting(false);
-                toast.error("Cuenta creada, pero faltaron datos KYC. Puedes actualizarlos luego.");
-            }
+            toast.success("¡Cuenta creada exitosamente! Revisa tu correo para activarla.");
+            onSwitch(); // Volver al login para que verifiquen el correo
         } catch (err) {
             console.error(err);
             setIsSubmitting(false);
